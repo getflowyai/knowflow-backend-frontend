@@ -11,12 +11,20 @@
     {
       "src": "api/save-news.js",
       "use": "@vercel/node"
+    },
+    {
+      "src": "api/save-videos.js",
+      "use": "@vercel/node"
     }
   ],
   "routes": [
     {
       "src": "/api/save-news",
       "dest": "/api/save-news.js"
+    },
+    {
+      "src": "/api/save-videos",
+      "dest": "/api/save-videos.js"
     },
     {
       "src": "/bundle.js",

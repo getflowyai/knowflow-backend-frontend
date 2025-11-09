@@ -23,6 +23,9 @@ const INTEREST_MAPPING = {
   'Travel': 'f47bd5d0-2961-4bb6-9b0c-a5350a242676'
 };
 
+// YouTube API configuration
+const YOUTUBE_API_KEY = 'AIzaSyCTviDJo4Slx7mUq70ASSbQckURfAumnRY';
+
 // Topics data
 const TOPICS = [
   'AI',
@@ -46,6 +49,30 @@ const TOPICS = [
 let selectedTopics = [];
 let loading = false;
 let newsData = null;
+let selectedVideoTopics = [];
+let videoLoading = false;
+let videoData = null;
+
+const DEFAULT_LOCAL_API_BASE = 'http://localhost:3000';
+
+const API_BASE_URL = (() => {
+    if (typeof window === 'undefined') return '';
+    if (window.__KNOWFLOW_API_BASE__) {
+        return window.__KNOWFLOW_API_BASE__;
+    }
+    const hostname = window.location.hostname;
+    if (hostname === 'localhost' || hostname === '127.0.0.1') {
+        return DEFAULT_LOCAL_API_BASE;
+    }
+    return '';
+})();
+
+function getApiUrl(path) {
+    if (!path.startsWith('/')) {
+        path = `/${path}`;
+    }
+    return API_BASE_URL ? `${API_BASE_URL}${path}` : path;
+}
 
 // Initialize the app
 document.addEventListener('DOMContentLoaded', function() {
@@ -54,7 +81,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
 function initializeApp() {
     renderTopics();
+    renderVideoTopics();
     setupEventListeners();
+    setupVideoEventListeners();
 }
 
 function setupEventListeners() {
@@ -63,6 +92,18 @@ function setupEventListeners() {
     
     form.addEventListener('submit', handleFormSubmit);
     selectAllBtn.addEventListener('click', handleSelectAll);
+}
+
+function setupVideoEventListeners() {
+    const videoForm = document.getElementById('videoForm');
+    const videoSelectAllBtn = document.getElementById('videoSelectAllBtn');
+
+    if (videoForm) {
+        videoForm.addEventListener('submit', handleVideoFormSubmit);
+    }
+    if (videoSelectAllBtn) {
+        videoSelectAllBtn.addEventListener('click', handleVideoSelectAll);
+    }
 }
 
 function renderTopics() {
@@ -84,6 +125,29 @@ function renderTopics() {
         
         topicCard.addEventListener('click', () => handleTopicToggle(topic));
         topicsGrid.appendChild(topicCard);
+    });
+}
+
+function renderVideoTopics() {
+    const videoTopicsGrid = document.getElementById('videoTopicsGrid');
+    if (!videoTopicsGrid) return;
+    videoTopicsGrid.innerHTML = '';
+
+    TOPICS.forEach(topic => {
+        const topicCard = document.createElement('div');
+        topicCard.className = 'topic-card';
+        topicCard.innerHTML = `
+            <div class="topic-icon">
+                <i class="${getTopicIcon(topic)}"></i>
+            </div>
+            <span class="topic-name">${topic}</span>
+            <div class="selected-indicator" style="display: none;">
+                <i class="fas fa-check"></i>
+            </div>
+        `;
+
+        topicCard.addEventListener('click', () => handleVideoTopicToggle(topic));
+        videoTopicsGrid.appendChild(topicCard);
     });
 }
 
@@ -148,6 +212,50 @@ function handleSelectAll() {
     updateFormState();
 }
 
+function handleVideoTopicToggle(topic) {
+    const videoTopicCards = document.querySelectorAll('#videoTopicsGrid .topic-card');
+    const topicCard = Array.from(videoTopicCards).find(card =>
+        card.querySelector('.topic-name').textContent === topic
+    );
+
+    if (selectedVideoTopics.includes(topic)) {
+        selectedVideoTopics = selectedVideoTopics.filter(t => t !== topic);
+        if (topicCard) {
+            topicCard.classList.remove('selected');
+            topicCard.querySelector('.selected-indicator').style.display = 'none';
+        }
+    } else {
+        selectedVideoTopics.push(topic);
+        if (topicCard) {
+            topicCard.classList.add('selected');
+            topicCard.querySelector('.selected-indicator').style.display = 'flex';
+        }
+    }
+
+    updateVideoFormState();
+}
+
+function handleVideoSelectAll() {
+    const allSelected = selectedVideoTopics.length === TOPICS.length;
+    selectedVideoTopics = allSelected ? [] : [...TOPICS];
+
+    const videoTopicCards = document.querySelectorAll('#videoTopicsGrid .topic-card');
+    videoTopicCards.forEach((card, index) => {
+        const topic = TOPICS[index];
+        const isSelected = selectedVideoTopics.includes(topic);
+
+        if (isSelected) {
+            card.classList.add('selected');
+            card.querySelector('.selected-indicator').style.display = 'flex';
+        } else {
+            card.classList.remove('selected');
+            card.querySelector('.selected-indicator').style.display = 'none';
+        }
+    });
+
+    updateVideoFormState();
+}
+
 function updateFormState() {
     const selectedCount = document.getElementById('selectedCount');
     const generateBtn = document.getElementById('generateBtn');
@@ -172,6 +280,35 @@ function updateFormState() {
     `;
 }
 
+function updateVideoFormState() {
+    const selectedCount = document.getElementById('videoSelectedCount');
+    const generateBtn = document.getElementById('generateVideoBtn');
+    const selectAllBtn = document.getElementById('videoSelectAllBtn');
+    const formHint = document.getElementById('videoFormHint');
+
+    const count = selectedVideoTopics.length;
+
+    if (selectedCount) {
+        selectedCount.textContent = `${count} topic${count !== 1 ? 's' : ''} selected`;
+    }
+
+    if (generateBtn) {
+        generateBtn.disabled = count === 0 || videoLoading;
+    }
+
+    if (selectAllBtn) {
+        selectAllBtn.disabled = videoLoading;
+        selectAllBtn.innerHTML = `
+        <i class="fas fa-check-double"></i>
+        ${count === TOPICS.length ? 'Deselect All' : 'Select All'}
+    `;
+    }
+
+    if (formHint) {
+        formHint.style.display = count === 0 ? 'block' : 'none';
+    }
+}
+
 async function handleFormSubmit(e) {
     e.preventDefault();
     
@@ -181,6 +318,20 @@ async function handleFormSubmit(e) {
     const timeframe = document.getElementById('timeframe').value;
     
     await fetchNews(selectedTopics, limit, timeframe);
+}
+
+async function handleVideoFormSubmit(e) {
+    e.preventDefault();
+
+    if (selectedVideoTopics.length === 0) return;
+
+    const limitSelect = document.getElementById('videoLimit');
+    const timeframeSelect = document.getElementById('videoTimeframe');
+
+    const limit = limitSelect ? parseInt(limitSelect.value) : 10;
+    const timeframe = timeframeSelect ? timeframeSelect.value : '7d';
+
+    await fetchVideos(selectedVideoTopics, limit, timeframe);
 }
 
 async function fetchNews(selectedTopics, limit = 10, timeframe = '7d') {
@@ -255,6 +406,393 @@ async function fetchNews(selectedTopics, limit = 10, timeframe = '7d') {
     } finally {
         setLoading(false);
     }
+}
+
+async function fetchVideos(selectedTopics, limit = 10, timeframe = '7d') {
+    setVideoLoading(true);
+    hideVideoError();
+    hideVideoDisplay();
+    hideVideoJsonResponse();
+
+    const aggregatedResults = {
+        topics: [...selectedTopics],
+        timeframe,
+        totalVideos: 0,
+        results: [],
+        rawResponses: []
+    };
+
+    const errors = [];
+
+    try {
+        for (let i = 0; i < selectedTopics.length; i++) {
+            const topic = selectedTopics[i];
+            try {
+                const topicResult = await fetchVideosForTopic(topic, limit, timeframe);
+
+                aggregatedResults.results.push({
+                    topic,
+                    videos: topicResult.videos
+                });
+                aggregatedResults.totalVideos += topicResult.videos.length;
+                aggregatedResults.rawResponses.push({
+                    topic,
+                    response: topicResult.raw
+                });
+
+                if (topicResult.videos.length > 0) {
+                    await saveVideosToSupabase(topicResult.videos, topic);
+                } else {
+                    console.log(`⚠️ No videos to save for topic: ${topic}`);
+                }
+            } catch (topicError) {
+                console.error(`Error fetching videos for topic "${topic}":`, topicError);
+                errors.push({ topic, message: topicError.message });
+            }
+        }
+
+        if (aggregatedResults.results.length === 0) {
+            if (errors.length > 0) {
+                const failedTopics = errors.map(error => error.topic).join(', ');
+                throw new Error(`Failed to fetch videos for topics: ${failedTopics}`);
+            }
+            throw new Error('No videos found for the selected topics');
+        }
+
+        showVideoJsonResponse(aggregatedResults);
+        videoData = aggregatedResults;
+        showVideoDisplay(videoData);
+
+        if (errors.length > 0) {
+            const failedTopics = errors.map(error => error.topic).join(', ');
+            showVideoError(`Some topics failed to fetch videos: ${failedTopics}`);
+        }
+    } catch (err) {
+        showVideoError(err.message);
+        console.error('Error fetching videos:', err);
+    } finally {
+        setVideoLoading(false);
+    }
+}
+
+async function fetchVideosForTopic(topic, limit, timeframe) {
+    const baseUrl = 'https://www.googleapis.com/youtube/v3/search';
+    const params = new URLSearchParams({
+        key: YOUTUBE_API_KEY,
+        part: 'snippet',
+        q: topic,
+        type: 'video',
+        maxResults: Math.min(limit, 50).toString(),
+        order: 'date',
+        relevanceLanguage: 'en'
+    });
+
+    const publishedAfter = calculatePublishedAfter(timeframe);
+    if (publishedAfter) {
+        params.set('publishedAfter', publishedAfter);
+    }
+
+    const url = `${baseUrl}?${params.toString()}`;
+    console.log(`🎬 Fetching YouTube videos for topic: ${topic}`, { url });
+
+    const response = await fetch(url);
+
+    if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error?.message || `YouTube API error (status: ${response.status})`);
+    }
+
+    const data = await response.json();
+
+    console.log(`🎬 YouTube API response for topic "${topic}":`, data);
+
+    const videos = mapYouTubeItemsToVideos(data.items || []);
+
+    return {
+        topic,
+        videos,
+        raw: data
+    };
+}
+
+function calculatePublishedAfter(timeframe) {
+    const timeframeMap = {
+        '1d': 1,
+        '3d': 3,
+        '7d': 7,
+        '30d': 30
+    };
+
+    const days = timeframeMap[timeframe];
+    if (!days) return null;
+
+    const now = new Date();
+    const pastDate = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+    return pastDate.toISOString();
+}
+
+function mapYouTubeItemsToVideos(items) {
+    return items
+        .map(item => {
+            const snippet = item.snippet || {};
+            const videoId = item.id?.videoId;
+            if (!videoId) {
+                return null;
+            }
+
+            return {
+                title: snippet.title || 'Untitled Video',
+                description: snippet.description || '',
+                videoId,
+                thumbnail: snippet.thumbnails?.default?.url || '',
+                publishTime: snippet.publishTime || snippet.publishedAt || null,
+                channelTitle: snippet.channelTitle || 'YouTube'
+            };
+        })
+        .filter(Boolean);
+}
+
+function truncateText(text, maxLength = 200) {
+    if (!text) return '';
+    if (text.length <= maxLength) return text;
+    return `${text.slice(0, maxLength - 3)}...`;
+}
+
+function formatVideoPublishTime(datetime) {
+    if (!datetime) return null;
+    try {
+        const date = new Date(datetime);
+        if (Number.isNaN(date.getTime())) {
+            return null;
+        }
+        return date.toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+    } catch (error) {
+        return null;
+    }
+}
+
+function setVideoLoading(isLoading) {
+    videoLoading = isLoading;
+    const generateBtn = document.getElementById('generateVideoBtn');
+
+    if (!generateBtn) return;
+
+    if (isLoading) {
+        generateBtn.innerHTML = `
+            <i class="fas fa-spinner fa-spin"></i>
+            Generating Videos...
+        `;
+        generateBtn.disabled = true;
+    } else {
+        generateBtn.innerHTML = `
+            <i class="fas fa-clapperboard"></i>
+            Generate Videos
+        `;
+        updateVideoFormState();
+    }
+}
+
+function showVideoError(message) {
+    const errorMessage = document.getElementById('videoErrorMessage');
+    const errorText = document.getElementById('videoErrorText');
+
+    if (!errorMessage || !errorText) return;
+
+    errorText.textContent = message;
+    errorMessage.style.display = 'block';
+}
+
+function hideVideoError() {
+    const errorMessage = document.getElementById('videoErrorMessage');
+    if (!errorMessage) return;
+    errorMessage.style.display = 'none';
+}
+
+function showVideoDisplay(data) {
+    const videoDisplay = document.getElementById('videoDisplay');
+    if (!videoDisplay) return;
+    videoDisplay.innerHTML = createVideoDisplayHTML(data);
+    videoDisplay.style.display = 'block';
+}
+
+function hideVideoDisplay() {
+    const videoDisplay = document.getElementById('videoDisplay');
+    if (!videoDisplay) return;
+    videoDisplay.style.display = 'none';
+}
+
+function showVideoJsonResponse(data) {
+    const jsonDisplay = document.getElementById('videoJsonResponse');
+    if (!jsonDisplay) return;
+
+    jsonDisplay.innerHTML = `
+        <div class="json-container">
+            <div class="json-header">
+                <h3><i class="fas fa-code"></i> YouTube API Response</h3>
+                <button class="toggle-json-btn" onclick="window.toggleVideoJsonDisplay && window.toggleVideoJsonDisplay()">
+                    <i class="fas fa-chevron-down"></i>
+                </button>
+            </div>
+            <div class="json-content" id="videoJsonContent" style="display: none;">
+                <pre><code>${JSON.stringify(data, null, 2)}</code></pre>
+            </div>
+        </div>
+    `;
+    jsonDisplay.style.display = 'block';
+}
+
+function hideVideoJsonResponse() {
+    const jsonDisplay = document.getElementById('videoJsonResponse');
+    if (!jsonDisplay) return;
+    jsonDisplay.style.display = 'none';
+}
+
+function toggleVideoJsonDisplay() {
+    const jsonContent = document.getElementById('videoJsonContent');
+    const toggleBtn = document.querySelector('#videoJsonResponse .toggle-json-btn i');
+
+    if (jsonContent && toggleBtn) {
+        if (jsonContent.style.display === 'none') {
+            jsonContent.style.display = 'block';
+            toggleBtn.className = 'fas fa-chevron-up';
+        } else {
+            jsonContent.style.display = 'none';
+            toggleBtn.className = 'fas fa-chevron-down';
+        }
+    }
+}
+
+function createVideoDisplayHTML(data) {
+    const formatTimeframe = (timeframe) => {
+        if (!timeframe) return 'Recent';
+        return timeframe.charAt(0).toUpperCase() + timeframe.slice(1);
+    };
+
+    const formatTopics = (topics) => {
+        if (Array.isArray(topics)) {
+            return topics.join(', ');
+        }
+        return topics || 'Selected Topics';
+    };
+
+    const topicsMarkup = data.results && data.results.length > 0
+        ? data.results.map((result, index) => createVideoTopicSection(result, index)).join('')
+        : `
+            <div class="no-articles">
+                <i class="fas fa-video-slash"></i>
+                <h3>No videos found</h3>
+                <p>Try selecting different topics or adjust the timeframe.</p>
+            </div>
+        `;
+
+    return `
+        <div class="news-header">
+            <div class="news-meta">
+                <div class="news-topic">
+                    <i class="fas fa-tag"></i>
+                    <span>${formatTopics(data.topics)}</span>
+                </div>
+                <div class="news-count">
+                    <i class="fas fa-photo-video"></i>
+                    <span>${data.totalVideos} Videos</span>
+                </div>
+                <div class="news-timeframe">
+                    <i class="fas fa-clock"></i>
+                    <span>${formatTimeframe(data.timeframe)}</span>
+                </div>
+            </div>
+            
+            <div class="news-summary">
+                <h2 class="summary-title">
+                    <i class="fas fa-photo-video"></i>
+                    Video Summary
+                </h2>
+                <p class="summary-text">
+                    Found ${data.totalVideos} recent videos covering ${formatTopics(data.topics)}. 
+                    Explore curated YouTube content tailored to your interests.
+                </p>
+            </div>
+        </div>
+
+        <div class="video-topics-container">
+            ${topicsMarkup}
+        </div>
+
+        <div class="news-footer">
+            <div class="refresh-hint">
+                <i class="fas fa-info-circle"></i>
+                <span>Videos are refreshed based on YouTube search results. Generate again for the latest uploads.</span>
+            </div>
+        </div>
+    `;
+}
+
+function createVideoTopicSection(result, topicIndex) {
+    const baseIndex = topicIndex * 100;
+
+    const videosMarkup = result.videos && result.videos.length > 0
+        ? result.videos.map((video, index) => createVideoHTML(video, baseIndex + index, result.topic)).join('')
+        : `
+            <div class="no-articles">
+                <i class="fas fa-video-slash"></i>
+                <h3>No videos found for ${result.topic}</h3>
+                <p>Try a different timeframe or regenerate later.</p>
+            </div>
+        `;
+
+    return `
+        <section class="video-topic-section">
+            <div class="video-topic-header">
+                <h3><i class="fas fa-hashtag"></i> ${result.topic}</h3>
+                <span>${result.videos.length} video${result.videos.length !== 1 ? 's' : ''}</span>
+            </div>
+            <div class="articles-grid">
+                ${videosMarkup}
+            </div>
+        </section>
+    `;
+}
+
+function createVideoHTML(video, index) {
+    const formattedPublishTime = formatVideoPublishTime(video.publishTime);
+    const description = truncateText(video.description || '', 200);
+
+    return `
+        <article class="news-article video-card" style="animation-delay: ${index * 0.1}s">
+            <div class="article-header">
+                <div class="article-type-badge">
+                    <i class="fas fa-video"></i>
+                    <span>${video.channelTitle || 'YouTube'}</span>
+                </div>
+                ${formattedPublishTime ? `
+                    <div class="article-time">
+                        <i class="fas fa-calendar-alt"></i>
+                        <span>${formattedPublishTime}</span>
+                    </div>
+                ` : ''}
+            </div>
+
+            <div class="article-image-container">
+                ${createImageHTML(video.thumbnail, video.title)}
+            </div>
+
+            <div class="article-content">
+                <h3 class="article-title">${video.title}</h3>
+                ${description ? `<p class="article-description">${description}</p>` : ''}
+
+                <button class="read-more-btn" ${!video.videoId ? 'disabled' : ''} onclick="handleVideoLinkClick('${video.videoId || ''}')">
+                    <i class="fab fa-youtube"></i>
+                    Watch on YouTube
+                </button>
+            </div>
+        </article>
+    `;
 }
 
 function setLoading(isLoading) {
@@ -344,6 +882,7 @@ function toggleJsonDisplay() {
 
 // Make toggleJsonDisplay globally available
 window.toggleJsonDisplay = toggleJsonDisplay;
+window.toggleVideoJsonDisplay = toggleVideoJsonDisplay;
 
 function createNewsDisplayHTML(data) {
     const formatTimeframe = (timeframe) => {
@@ -585,6 +1124,104 @@ function handleLinkClick(url) {
 // Make handleLinkClick globally available
 window.handleLinkClick = handleLinkClick;
 
+function handleVideoLinkClick(videoId) {
+    if (!videoId) return;
+    const videoUrl = `https://www.youtube.com/watch?v=${videoId}`;
+    window.open(videoUrl, '_blank', 'noopener,noreferrer');
+}
+
+// Make handleVideoLinkClick globally available
+window.handleVideoLinkClick = handleVideoLinkClick;
+
+// Function to save videos to Supabase explore_videos table with duplicate checking
+async function saveVideosToSupabase(videos, topicName) {
+    try {
+        const interestId = INTEREST_MAPPING[topicName];
+        if (!interestId) {
+            console.error('❌ Interest ID not found for topic:', topicName);
+            return;
+        }
+
+        if (!videos || videos.length === 0) {
+            console.log('⚠️ No videos to save for topic:', topicName);
+            return;
+        }
+
+        console.log('💾 Processing', videos.length, 'videos for topic:', topicName, 'with interest ID:', interestId);
+
+        const videosToSave = videos
+            .map((video, index) => ({
+                interest_id: interestId,
+                title: video.title || 'Untitled Video',
+                description: video.description || '',
+                channel_title: video.channelTitle || 'YouTube',
+                video_id: video.videoId,
+                thumbnail_url: video.thumbnail || '',
+                publish_time: video.publishTime ? new Date(video.publishTime).toISOString() : new Date().toISOString(),
+                sort_order: index
+            }))
+            .filter(video => video.video_id);
+
+        if (videosToSave.length === 0) {
+            console.log('⚠️ No valid videos to save for topic:', topicName);
+            return;
+        }
+
+        console.log('🧾 Prepared videos payload:', {
+            topic: topicName,
+            interestId,
+            totalVideos: videosToSave.length,
+            sample: videosToSave.slice(0, Math.min(3, videosToSave.length))
+        });
+
+        const videoEndpoint = getApiUrl('/api/save-videos');
+        console.log('🚀 Sending video payload to backend:', {
+            endpoint: videoEndpoint,
+            payloadCount: videosToSave.length,
+            apiBase: API_BASE_URL || 'relative'
+        });
+
+        const response = await fetch(videoEndpoint, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                videos: videosToSave,
+                topic_name: topicName,
+                interest_id: interestId
+            })
+        });
+
+        console.log('📬 /api/save-videos response status:', response.status);
+
+        if (response.ok) {
+            const result = await response.json();
+            console.log('✅ Video save completed:', {
+                total_processed: result.total_processed,
+                new_videos: result.new_videos,
+                duplicates_found: result.duplicates_found,
+                successfully_saved: result.successfully_saved,
+                errors: result.errors
+            });
+        } else {
+            const errorText = await response.text();
+            let errorBody;
+            try {
+                errorBody = JSON.parse(errorText);
+            } catch (parseError) {
+                errorBody = errorText;
+            }
+            console.error('❌ Failed to save videos to Supabase:', {
+                status: response.status,
+                body: errorBody
+            });
+        }
+    } catch (error) {
+        console.error('❌ Error saving videos to Supabase:', error);
+    }
+}
+
 // Function to save news articles to Supabase explore_news table with duplicate checking
 async function saveNewsToSupabase(newsData, topicName) {
     try {
@@ -615,7 +1252,14 @@ async function saveNewsToSupabase(newsData, topicName) {
         }));
 
         // Make request to your backend API that will check for duplicates and save to Supabase
-        const response = await fetch('/api/save-news', {
+        const newsEndpoint = getApiUrl('/api/save-news');
+        console.log('🚀 Sending news payload to backend:', {
+            endpoint: newsEndpoint,
+            payloadCount: articlesToSave.length,
+            apiBase: API_BASE_URL || 'relative'
+        });
+
+        const response = await fetch(newsEndpoint, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
