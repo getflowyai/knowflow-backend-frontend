@@ -105,6 +105,87 @@
                 <div class="news-display-container" id="newsDisplay" style="display: none;">
                     <!-- News content will be populated by JavaScript -->
                 </div>
+
+                <!-- Video Generator Form -->
+                <div class="news-form-container video-form-container">
+                    <form class="news-form" id="videoForm">
+                        <div class="form-header">
+                            <h2 class="form-title">
+                                <i class="fas fa-photo-video"></i>
+                                Select Video Topics
+                            </h2>
+                            <p class="form-description">
+                                Choose topics to generate curated YouTube videos for each interest
+                            </p>
+                        </div>
+
+                        <div class="form-controls">
+                            <button type="button" class="select-all-btn" id="videoSelectAllBtn">
+                                <i class="fas fa-check-double"></i>
+                                Select All
+                            </button>
+                            
+                            <div class="selected-count">
+                                <i class="fas fa-info-circle"></i>
+                                <span id="videoSelectedCount">0 topics selected</span>
+                            </div>
+                        </div>
+
+                        <div class="form-options">
+                            <div class="option-group">
+                                <label for="videoLimit">Number of Videos:</label>
+                                <select id="videoLimit" class="form-select">
+                                    <option value="5">5 videos</option>
+                                    <option value="10" selected>10 videos</option>
+                                    <option value="15">15 videos</option>
+                                    <option value="20">20 videos</option>
+                                </select>
+                            </div>
+                            
+                            <div class="option-group">
+                                <label for="videoTimeframe">Time Frame:</label>
+                                <select id="videoTimeframe" class="form-select">
+                                    <option value="1d">Last 24 hours</option>
+                                    <option value="3d">Last 3 days</option>
+                                    <option value="7d" selected>Last week</option>
+                                    <option value="30d">Last month</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="topics-grid" id="videoTopicsGrid">
+                            <!-- Video topics will be populated by JavaScript -->
+                        </div>
+
+                        <div class="form-actions">
+                            <button type="submit" class="generate-btn" id="generateVideoBtn" disabled>
+                                <i class="fas fa-clapperboard"></i>
+                                Generate Videos
+                            </button>
+                        </div>
+
+                        <div class="form-hint" id="videoFormHint" style="display: none;">
+                            <i class="fas fa-hand-pointer"></i>
+                            Please select at least one topic to generate videos
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Video Error Message -->
+                <div class="error-message" id="videoErrorMessage" style="display: none;">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <span id="videoErrorText"></span>
+                </div>
+
+                <!-- Video JSON Response Display -->
+                <div class="json-response-container" id="videoJsonResponse" style="display: none;">
+                    <!-- Video JSON response will be populated by JavaScript -->
+                </div>
+
+                <!-- Video Display -->
+                <div class="news-display-container video-display-container" id="videoDisplay" style="display: none;">
+                    <!-- Video content will be populated by JavaScript -->
+                </div>
             </div>
         </main>
 
