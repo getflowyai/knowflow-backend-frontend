@@ -11,12 +11,28 @@
     {
       "src": "api/save-news.js",
       "use": "@vercel/node"
+    },
+    {
+      "src": "api/save-videos.js",
+      "use": "@vercel/node"
+    },
+    {
+      "src": "api/fetch-news-cron.js",
+      "use": "@vercel/node"
     }
   ],
   "routes": [
     {
       "src": "/api/save-news",
       "dest": "/api/save-news.js"
+    },
+    {
+      "src": "/api/save-videos",
+      "dest": "/api/save-videos.js"
+    },
+    {
+      "src": "/api/fetch-news-cron",
+      "dest": "/api/fetch-news-cron.js"
     },
     {
       "src": "/bundle.js",
@@ -29,6 +45,12 @@
     {
       "src": "/(.*)",
       "dest": "/index.html"
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/fetch-news-cron",
+      "schedule": "0 23 * * *"
     }
   ]
 }
